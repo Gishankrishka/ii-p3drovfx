@@ -130,9 +130,9 @@ MusicPage {
                             Layout.fillWidth: true
                             symbol: modelData.active ? "check_circle" : "person"
                             title: modelData.name
+                            description: modelData.handle
                             last: index === MusicStore.accounts.length - 1
                             first: index === 0
-                            subtitle: modelData.handle
                             MusicButton {
                                 kind: modelData.active ? "tonal" : "outlined"
                                 size: MusicStyle.buttonHeightSmall
