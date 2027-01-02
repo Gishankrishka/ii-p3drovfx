@@ -12,7 +12,6 @@ MusicPage {
     readonly property string name: p.accountName || MusicStore.account?.name || ""
     readonly property string handle: p.channelHandle || ""
     readonly property bool localSessions: MusicStore.account?.mode === "oauth" || MusicStore.account?.mode === "both"
-    Component.onCompleted: if (!MusicStore.signedIn) MusicNav.reset("signin")
     model: []
     header: Column {
         width: root.width
