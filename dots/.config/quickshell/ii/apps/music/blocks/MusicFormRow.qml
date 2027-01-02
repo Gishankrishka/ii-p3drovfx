@@ -12,6 +12,10 @@ Rectangle {
     property bool on: false
     property bool first: true
     property bool last: true
+    // Exposed so MusicFormRow can be used as a Repeater delegate (brand accounts).
+    // Defaults keep delegate bindings safe before the Repeater populates modelData.
+    property var modelData: {}
+    property int index: -1
     default property alias trailing: trail.data
 
     implicitHeight: Math.max(MusicStyle.formRowMinHeight, row.implicitHeight + MusicStyle.formRowPad * 2)
