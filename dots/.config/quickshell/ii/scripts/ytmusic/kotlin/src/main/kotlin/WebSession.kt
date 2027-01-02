@@ -61,6 +61,56 @@ suspend fun InnerTube.profile(): JsonObject {
         put("accountName", account.field("accountName").nodes("text").firstOrNull().str())
         put("channelHandle",account.field("channelHandle").nodes("text").firstOrNull().str())
         put("accountPhotoUrl",account.field("accountPhoto").field("thumbnails").list().lastOrNull().field("url").str())
+        put("browseId", account.field("browseId").str().orEmpty())
+        put("channelId", account.field("channelId").str().orEmpty())
+    }
+}
+
+/** Lists every account the signed-in Google account can act as: the main account plus
+ * any brand channels attached to it. The active account is flagged so the QML switcher
+ * can mark it and fall back to it when no brand account is chosen. */
+suspend fun InnerTube.accounts(): JsonObject {
+    val response = accountMenu(YouTubeClient.WEB_REMIX)
+    response.verify()
+    val data = Json.parseToJsonElement(response.bodyAsText())
+
+    fun accountNode(node: JsonElement): JsonObject {
+        val name = node.field("accountName")?.nodes("text")?.firstOrNull()
+            ?: node.field("title")?.nodes("text")?.firstOrNull()
+        val handle = node.field("channelHandle")?.nodes("text")?.firstOrNull()
+            ?: node.field("subtitle")?.nodes("text")?.firstOrNull()
+        val photo = node.field("accountPhoto")?.field("thumbnails")?.list()?.lastOrNull()
+            ?: node.field("thumbnail")?.field("thumbnails")?.list()?.lastOrNull()
+        val id = node.field("browseId").str().orEmpty()
+            .takeIf { it.isNotBlank() } ?: node.field("channelId").str().orEmpty()
+        return buildJsonObject {
+            put("id", id)
+            put("name", name?.str() ?: "")
+            put("handle", handle?.str() ?: "")
+            put("photoUrl", photo?.field("url")?.str() ?: "")
+        }
+    }
+
+    val active = data.nodes("activeAccountHeaderRenderer").firstOrNull()
+        ?: throw MusicError("web_session_unavailable")
+    val activeId = active.field("browseId").str().orEmpty()
+        .takeIf { it.isNotBlank() } ?: active.field("channelId").str().orEmpty()
+
+    val out = mutableListOf<JsonObject>()
+    out.add(accountNode(active) + ("active" to JsonPrimitive(true)))
+
+    // Brand / switchable accounts attached to the same Google login.
+    data.nodes("switchAccountItemRenderer").forEach { node ->
+        val id = node.field("browseId").str().orEmpty()
+            .takeIf { it.isNotBlank() } ?: node.field("channelId").str().orEmpty()
+        if (id.isNotBlank() && id != activeId) {
+            out.add(accountNode(node) + ("active" to JsonPrimitive(false)))
+        }
+    }
+
+    return buildJsonObject {
+        put("accounts", JsonArray(out))
+        put("active", activeId)
     }
 }
 
