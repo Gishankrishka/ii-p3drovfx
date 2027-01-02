@@ -321,10 +321,9 @@ private class Backend(private val args: Array<String>) : AutoCloseable {
                 put("signedIn",oauth); if (oauth) put("mode","oauth")
             }
             op=="accounts" -> {
-                val web = try { music.value.webSession(selectedAuthUser) } catch (e: MusicError) {
-                    throw MusicError("web_login_required")
-                }
-                try web.api.accounts() finally web.close()
+                val web = music.value.webSession(selectedAuthUser)
+                    ?: throw MusicError("web_login_required")
+                try { web.api.accounts() } finally { web.close() }
             }
             op=="selectAccount" -> {
                 val id = req["id"].str() ?: throw MusicError("invalid_request")
@@ -379,7 +378,7 @@ private class Backend(private val args: Array<String>) : AutoCloseable {
                 require(query.length in 1..300)
                 music.value.search(query,limit)
             }
-            else -> return remote(req)
+            else -> remote(req)
         }
         return buildJsonObject { put("result",result) }
     }

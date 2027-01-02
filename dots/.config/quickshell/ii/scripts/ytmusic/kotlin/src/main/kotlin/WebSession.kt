@@ -75,9 +75,15 @@ suspend fun InnerTube.profile(): JsonObject {
 suspend fun InnerTube.accounts(): JsonObject {
     val response = accountMenu(YouTubeClient.WEB_REMIX)
     response.verify()
-    val data = Json.parseToJsonElement(response.bodyAsText())
+    return parseAccounts(Json.parseToJsonElement(response.bodyAsText()))
+}
 
-    fun accountNode(node: JsonElement): JsonObject {
+/** Parses an account-menu response into {accounts: [...], active: <browseId>}.
+ * Each account has id/name/handle/photoUrl plus active + authUser ("0" = main,
+ * "1"… = brand channels in menu order). Internal so it can be unit-tested without
+ * hitting the network. */
+internal fun parseAccounts(data: JsonElement): JsonObject {
+    fun accountNode(node: JsonElement, authUser: String, active: Boolean): JsonObject {
         val name = node.field("accountName")?.nodes("text")?.firstOrNull()
             ?: node.field("title")?.nodes("text")?.firstOrNull()
         val handle = node.field("channelHandle")?.nodes("text")?.firstOrNull()
@@ -91,6 +97,8 @@ suspend fun InnerTube.accounts(): JsonObject {
             put("name", name?.str() ?: "")
             put("handle", handle?.str() ?: "")
             put("photoUrl", photo?.field("url")?.str() ?: "")
+            put("active", JsonPrimitive(active))
+            put("authUser", JsonPrimitive(authUser))
         }
     }
 
@@ -100,7 +108,7 @@ suspend fun InnerTube.accounts(): JsonObject {
         .takeIf { it.isNotBlank() } ?: active.field("channelId").str().orEmpty()
 
     val out = mutableListOf<JsonObject>()
-    out.add(accountNode(active) + ("active" to JsonPrimitive(true)) + ("authUser" to JsonPrimitive("0")))
+    out.add(accountNode(active, "0", true))
 
     // Brand / switchable accounts attached to the same Google login.
     var index = 1
@@ -108,7 +116,7 @@ suspend fun InnerTube.accounts(): JsonObject {
         val id = node.field("browseId").str().orEmpty()
             .takeIf { it.isNotBlank() } ?: node.field("channelId").str().orEmpty()
         if (id.isNotBlank() && id != activeId) {
-            out.add(accountNode(node) + ("active" to JsonPrimitive(false)) + ("authUser" to JsonPrimitive(index.toString())))
+            out.add(accountNode(node, index.toString(), false))
             index++
         }
     }
