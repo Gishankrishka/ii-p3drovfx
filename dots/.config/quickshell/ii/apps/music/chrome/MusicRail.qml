@@ -632,7 +632,7 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    alignment: Qt.AlignVCenter
+                    Layout.alignment: Qt.AlignVCenter
                     spacing: MusicStyle.gap
 
                     MusicCover {
