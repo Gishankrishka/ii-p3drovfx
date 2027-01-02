@@ -1850,4 +1850,20 @@ Singleton {
         }
         onSaveFailed: root.preferencesWritable = false
     }
+
+    // ── Debug: fake brand accounts (§preview) ──────────────────────────
+    // Set MUSIC_FAKE_ACCOUNTS=1 before launching to preview the account
+    // switcher UI without a real Google session.
+    Component.onCompleted: {
+        if (Quickshell.env("MUSIC_FAKE_ACCOUNTS") === "1") {
+            accounts = [
+                {id: "UCmain", name: "Krish G", handle: "@krishg", photoUrl: "", active: true, authUser: "0"},
+                {id: "UCbrand1", name: "Brand Music", handle: "@brandmusic", photoUrl: "", active: false, authUser: "1"},
+                {id: "UCbrand2", name: "Dev Brand", handle: "@devbrand", photoUrl: "", active: false, authUser: "2"},
+            ];
+            activeAccount = "UCmain";
+            activeAuthUser = "0";
+            account = { signedIn: true };
+        }
+    }
 }
