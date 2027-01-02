@@ -114,6 +114,9 @@ Singleton {
             account = { signedIn: false };
             profile = null;
             playlists = [];
+            accounts = [];
+            activeAccount = "";
+            activeAuthUser = "0";
             likes = ({});
             saved = ({});
             playlistsSaved = ({});
@@ -146,6 +149,51 @@ Singleton {
         }
         backend.call({ op: "profile" }, result => {
             if (result.ok) profile = result.data;
+        });
+    }
+
+    // ── Contas salvas: like on YouTube Music, one tap switches the account ────
+    property var accounts: []
+    property string activeAccount: ""
+    property string activeAuthUser: "0"
+    property bool accountsLoading: false
+    property string selectingAccount: ""
+    // The list follows the sign-in: whoever arrives signed in sees their accounts.
+    onSignedInChanged: if (signedIn) loadAccounts();
+    function loadAccounts(refresh = false): void {
+        if (accountsLoading) return;
+        accountsLoading = true;
+        backend.call(refresh ? { op: "accounts", refresh: true } : { op: "accounts" }, result => {
+            accountsLoading = false;
+            if (!result.ok) return;
+            accounts = Array.from(result.data?.accounts || []);
+            activeAccount = result.data?.active || "";
+            const active = accounts.find(a => a.active) || {};
+            activeAuthUser = active.authUser || "0";
+        });
+    }
+    function selectAccount(id: string): void {
+        if (!id || id === activeAccount || selectingAccount) return;
+        selectingAccount = id;
+        const acct = accounts.find(a => a.id === id) || {};
+        backend.call({ op: "selectAccount", id: id, authUser: acct.authUser || "0" }, result => {
+            selectingAccount = "";
+            if (!result.ok) {
+                toast(Translation.tr("Could not switch account. Try again."), "error", "error", "", null);
+                return;
+            }
+            activeAccount = id;
+            activeAuthUser = result.data?.authUser || acct.authUser || "0";
+            // The list follows the choice at once; the next load refreshes names
+            // and photos from the backend.
+            accounts = accounts.map(a => ({
+                id: a.id, name: a.name, handle: a.handle, photo: a.photo,
+                authUser: a.authUser, active: a.id === id
+            }));
+            clearCache();
+            forgetHome();
+            loadProfile();
+            reload();
         });
     }
 
