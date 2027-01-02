@@ -115,6 +115,47 @@ MusicPage {
                     }
                 }
             }
+            MusicPane {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.alignment: Qt.AlignTop
+                visible: MusicStore.accounts.length > 1
+                title: Translation.tr("Brand accounts")
+                description: Translation.tr("Channels attached to this Google account. Switch to use a brand account's history, playlists and likes.")
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: MusicStyle.gapTiny
+                    Repeater {
+                        model: MusicStore.accounts
+                        delegate: MusicFormRow {
+                            Layout.fillWidth: true
+                            symbol: modelData.active ? "check_circle" : "person"
+                            title: modelData.name
+                            last: index === MusicStore.accounts.length - 1
+                            first: index === 0
+                            subtitle: modelData.handle
+                            MusicButton {
+                                kind: modelData.active ? "tonal" : "outlined"
+                                size: MusicStyle.buttonHeightSmall
+                                visible: !modelData.active && !MusicStore.selectingAccount
+                                label: Translation.tr("Switch")
+                                onClicked: MusicStore.selectAccount(modelData.id)
+                            }
+                            MusicButton {
+                                kind: "tonal"
+                                size: MusicStyle.buttonHeightSmall
+                                visible: MusicStore.selectingAccount && MusicStore.activeAccount === modelData.id
+                                label: Translation.tr("Switching…")
+                                enabled: false
+                            }
+                            MusicFocusRing {
+                                target: null
+                                radiusValue: MusicStyle.radiusSmall
+                            }
+                        }
+                    }
+                }
+            }
         }
         MusicStatusRow {
             width: parent.width
