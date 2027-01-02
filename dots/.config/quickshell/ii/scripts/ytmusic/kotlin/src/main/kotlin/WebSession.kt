@@ -37,17 +37,20 @@ object WebSession {
         override fun close() { api.close() }
     }
 
-    fun open(public: InnerTube): Session? {
+    /** Opens a web session for the signed-in Google account. `authUser` selects which account
+     * the service acts as: "0" is the main account, "1"… are the attached brand channels in
+     * the order the account menu lists them. The owner hash mixes in authUser so each account
+     * gets its own cache namespace. */
+    fun open(public: InnerTube, authUser: String = "0"): Session? {
         val session = keyring("lookup")?.takeIf { it.isNotBlank() } ?: return null
         val api = public.createIsolatedSession(false).apply {
-            replaceSession(session,null,null,"0",true)
+            replaceSession(session,null,null,authUser,true)
             if (!hasSapCookieAuth()) {
                 close()
                 throw MusicError("web_session_unavailable")
             }
         }
-        // Identify the saved login, independent of cookies updated by individual HTTP calls.
-        val owner = MessageDigest.getInstance("SHA-256").digest(session.toByteArray()).toHexString()
+        val owner = MessageDigest.getInstance("SHA-256").digest((session + authUser).toByteArray()).toHexString()
         return Session(api, owner)
     }
 }
@@ -97,14 +100,16 @@ suspend fun InnerTube.accounts(): JsonObject {
         .takeIf { it.isNotBlank() } ?: active.field("channelId").str().orEmpty()
 
     val out = mutableListOf<JsonObject>()
-    out.add(accountNode(active) + ("active" to JsonPrimitive(true)))
+    out.add(accountNode(active) + ("active" to JsonPrimitive(true)) + ("authUser" to JsonPrimitive("0")))
 
     // Brand / switchable accounts attached to the same Google login.
+    var index = 1
     data.nodes("switchAccountItemRenderer").forEach { node ->
         val id = node.field("browseId").str().orEmpty()
             .takeIf { it.isNotBlank() } ?: node.field("channelId").str().orEmpty()
         if (id.isNotBlank() && id != activeId) {
-            out.add(accountNode(node) + ("active" to JsonPrimitive(false)))
+            out.add(accountNode(node) + ("active" to JsonPrimitive(false)) + ("authUser" to JsonPrimitive(index.toString())))
+            index++
         }
     }
 

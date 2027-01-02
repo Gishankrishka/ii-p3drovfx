@@ -39,6 +39,8 @@ class Music : AutoCloseable {
     }
 
     fun webSession() = WebSession.open(tube)
+    /** Opens a web session acting as a specific account ("0" = main, "1"… = brand channels). */
+    fun webSession(authUser: String) = WebSession.open(tube, authUser)
 
     suspend fun browse(id: String?, continuation: String? = null, client: InnerTube = tube, params: String? = null): JsonObject {
         val response = client.browse(YouTubeClient.WEB_REMIX, browseId = id, continuation = continuation, params = params)
@@ -78,6 +80,8 @@ private class Backend(private val args: Array<String>) : AutoCloseable {
     private var profileOwner = ""
     private var profileUntil = 0L
     private var profileData: JsonObject? = null
+    /** Which account the service currently acts as: "0" = main account, "1"… = brand channels. */
+    private var selectedAuthUser = "0"
 
     private val profileLock = Mutex()
     private suspend fun profile(session: WebSession.Session, refresh: Boolean): JsonObject = profileLock.withLock {
@@ -282,7 +286,7 @@ private class Backend(private val args: Array<String>) : AutoCloseable {
         }
         if (req["guest"] != JsonPrimitive(true) && (op in setOf("home","library","account","profile","playlist","page","feedback","recap") ||
                 op=="feed" && req["source"].str()=="home")) {
-            val web = try { music.value.webSession() } catch (e: MusicError) {
+            val web = try { music.value.webSession(selectedAuthUser) } catch (e: MusicError) {
                 // Without a keyring there is no account to use, and a guest needs none. `account`
                 // is where the app learns the difference.
                 if (op=="account" || req["section"]!=null) throw e
@@ -315,6 +319,28 @@ private class Backend(private val args: Array<String>) : AutoCloseable {
             op=="account" -> buildJsonObject {
                 val oauth = WebSession.oauth()
                 put("signedIn",oauth); if (oauth) put("mode","oauth")
+            }
+            op=="accounts" -> {
+                val web = try { music.value.webSession(selectedAuthUser) } catch (e: MusicError) {
+                    throw MusicError("web_login_required")
+                }
+                try web.api.accounts() finally web.close()
+            }
+            op=="selectAccount" -> {
+                val id = req["id"].str() ?: throw MusicError("invalid_request")
+                val authUser = req["authUser"].str() ?: "0"
+                selectedAuthUser = authUser
+                // New account: drop every cached page and profile so the next load
+                // is fetched fresh for the chosen account.
+                cache.clear()
+                pages.clear()
+                profileLock.withLock {
+                    profileData = null
+                    profileUntil = 0
+                    profileOwner = ""
+                }
+                player.forgetAccount()
+                buildJsonObject { put("ok",true); put("selected",id); put("authUser",authUser) }
             }
             op in Player.controls -> player.handle(req)
             op in setOf("feedback","recap") || (op=="home" && !req["filter"].str().isNullOrBlank()) ->
