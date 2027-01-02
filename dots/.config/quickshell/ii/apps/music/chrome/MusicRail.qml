@@ -615,6 +615,74 @@ Rectangle {
             Layout.fillHeight: true
         }
 
+        // Conta conectada: foto, nome e trocar de conta (main ou marca)
+        Rectangle {
+            visible: MusicSources.online && MusicStore.signedIn && MusicStore.accounts.length > 0
+            Layout.fillWidth: true
+            Layout.topMargin: MusicStyle.railSectionTop
+            implicitHeight: acctCol.implicitHeight + MusicStyle.railGuestCardPad * 2
+            radius: MusicStyle.radiusLarge
+            color: MusicStyle.colTertiaryContainer
+
+            ColumnLayout {
+                id: acctCol
+                anchors.fill: parent
+                anchors.margins: MusicStyle.railGuestCardPad
+                spacing: MusicStyle.gap
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    alignment: Qt.AlignVCenter
+                    spacing: MusicStyle.gap
+
+                    MusicCover {
+                        url: MusicStore.profile?.accountPhotoUrl || ""
+                        size: MusicStyle.railPlaylistCover
+                        radius: MusicStyle.radiusCoverSmall
+                    }
+
+                    Column {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 0
+
+                        MusicText {
+                            Layout.fillWidth: true
+                            text: MusicStore.profile?.accountName || Translation.tr("Account")
+                            font.family: MusicStyle.fontMain
+                            font.pixelSize: MusicStyle.textSmallSize
+                            font.weight: Font.DemiBold
+                            lineHeightMode: Text.FixedHeight
+                            lineHeight: MusicStyle.textSmallLineHeight
+                            color: MusicStyle.colOnTertiaryContainer
+                            elide: Text.ElideRight
+                        }
+
+                        MusicText {
+                            Layout.fillWidth: true
+                            visible: MusicStore.profile?.channelHandle?.length > 0
+                            text: MusicStore.profile?.channelHandle || ""
+                            font.family: MusicStyle.fontMain
+                            font.pixelSize: MusicStyle.textCaptionSize
+                            font.weight: Font.Medium
+                            lineHeightMode: Text.FixedHeight
+                            lineHeight: MusicStyle.textCaptionLineHeight
+                            color: MusicStyle.colOnTertiaryContainer
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    MusicButton {
+                        symbol: "switch_account"
+                        label: Translation.tr("Switch account")
+                        kind: "tonal"
+                        size: MusicStyle.buttonHeightSmall
+                        onClicked: MusicNav.go("account")
+                    }
+                }
+            }
+        }
+
         // Rodapé: Preferências
         RippleButton {
             id: prefsBtn
